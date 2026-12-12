@@ -38,7 +38,7 @@
       color: var(--primary-color);
     }
     .input-group {
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
     label {
       display: block;
@@ -94,21 +94,31 @@
       border: 2px solid #4ea8de;
       border-radius: 8px;
       padding: 16px;
-      margin-top: 24px;
+      margin-top: 20px;
     }
-    .result-item {
+    .result-main {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: var(--primary-color);
+      margin-bottom: 10px;
+    }
+    .result-sub {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 12px;
-      font-size: 1.1rem;
+      font-size: 1rem;
+      color: #444;
+      border-top: 1px dashed #b8d8f0;
+      padding-top: 10px;
     }
-    .result-item.highlight {
-      font-size: 1.4rem;
-      font-weight: bold;
-      color: var(--primary-color);
-      border-top: 1px dashed #ccc;
-      padding-top: 12px;
+    .result-sub-ex {
+      font-size: 0.9rem;
+      color: #666;
+      margin-top: 6px;
+      text-align: right;
     }
     .note {
       font-size: 0.8rem;
@@ -183,8 +193,8 @@
     </div>
   </div>
 
-  <!-- 消費税率選択 -->
-  <div class="input-group">
+  <!-- 消費税率選択（税抜価格のときのみ表示） -->
+  <div class="input-group" id="taxRateGroup">
     <label>消費税率</label>
     <div class="radio-group">
       <label class="radio-label">
@@ -200,32 +210,31 @@
   <div class="input-group">
     <label>割引率（％OFF）</label>
     <div class="btn-grid">
-      <button class="btn-off" onclick="setOff(10)">10% OFF</button>
-      <button class="btn-off" onclick="setOff(20)">20% OFF</button>
-      <button class="btn-off" onclick="setOff(30)">30% OFF</button>
-      <button class="btn-off" onclick="setOff(40)">40% OFF</button>
-      <button class="btn-off" onclick="setOff(50)">半額(50%)</button>
-      <button class="btn-off" onclick="setOff(70)">70% OFF</button>
+      <button type="button" class="btn-off" onclick="setOff(10, this)">10% OFF</button>
+      <button type="button" class="btn-off" onclick="setOff(20, this)">20% OFF</button>
+      <button type="button" class="btn-off" onclick="setOff(30, this)">30% OFF</button>
+      <button type="button" class="btn-off" onclick="setOff(40, this)">40% OFF</button>
+      <button type="button" class="btn-off" onclick="setOff(50, this)">半額(50%)</button>
+      <button type="button" class="btn-off" onclick="setOff(70, this)">70% OFF</button>
     </div>
     <div class="custom-off">
-      <input type="number" id="customOff" placeholder="自由入力（例: 15）" inputmode="numeric" oninput="calculate()">
+      <input type="number" id="customOff" placeholder="自由入力（例: 15）" inputmode="numeric" oninput="onCustomOffInput()">
       <span>% OFF</span>
     </div>
   </div>
 
-  <!-- 計算結果 -->
+  <!-- シンプル計算結果 -->
   <div class="result-card">
-    <div class="result-item">
-      <span>割引後の税抜価格：</span>
-      <span id="priceEx">- 円</span>
+    <div class="result-main">
+      <span>割引後の金額：</span>
+      <span id="finalPrice">- 円</span>
     </div>
-    <div class="result-item highlight">
-      <span>お支払い金額（税込）：</span>
-      <span id="priceIn">- 円</span>
-    </div>
-    <div class="result-item">
-      <span>お得になった金額：</span>
+    <div class="result-sub">
+      <span>お得額：</span>
       <span id="discountVal">- 円</span>
+    </div>
+    <div class="result-sub-ex" id="exPriceRow">
+      税抜参考：<span id="priceEx">- 円</span>
     </div>
   </div>
 
@@ -273,69 +282,84 @@
 <script>
   let currentOffRate = 0;
 
-  function setOff(rate) {
+  function updateTaxVisibility() {
+    const taxType = document.querySelector('input[name="taxType"]:checked').value;
+    const taxRateGroup = document.getElementById('taxRateGroup');
+    const exPriceRow = document.getElementById('exPriceRow');
+
+    if (taxType === 'ex') {
+      taxRateGroup.style.display = 'block';
+      exPriceRow.style.display = 'block';
+    } else {
+      taxRateGroup.style.display = 'none';
+      exPriceRow.style.display = 'none';
+    }
+  }
+
+  function setOff(rate, btnElement) {
     currentOffRate = rate;
     document.getElementById('customOff').value = '';
-    
-    const buttons = document.querySelectorAll('.btn-off');
-    buttons.forEach(btn => btn.classList.remove('active'));
-    event.target.classList.add('active');
 
+    document.querySelectorAll('.btn-off').forEach(btn => btn.classList.remove('active'));
+    if (btnElement) {
+      btnElement.classList.add('active');
+    }
+
+    calculate();
+  }
+
+  function onCustomOffInput() {
+    const val = parseFloat(document.getElementById('customOff').value);
+    document.querySelectorAll('.btn-off').forEach(btn => btn.classList.remove('active'));
+    currentOffRate = isNaN(val) ? 0 : val;
     calculate();
   }
 
   function calculate() {
     const priceInput = parseFloat(document.getElementById('price').value);
-    const customOffInput = parseFloat(document.getElementById('customOff').value);
     const taxType = document.querySelector('input[name="taxType"]:checked').value;
     const taxRate = parseFloat(document.querySelector('input[name="taxRate"]:checked').value);
 
-    if (!isNaN(customOffInput)) {
-      currentOffRate = customOffInput;
-      const buttons = document.querySelectorAll('.btn-off');
-      buttons.forEach(btn => btn.classList.remove('active'));
-    }
-
     if (isNaN(priceInput) || priceInput <= 0) {
-      document.getElementById('priceEx').textContent = '- 円';
-      document.getElementById('priceIn').textContent = '- 円';
+      document.getElementById('finalPrice').textContent = '- 円';
       document.getElementById('discountVal').textContent = '- 円';
+      document.getElementById('priceEx').textContent = '- 円';
       return;
     }
 
-    let originalExPrice = 0;
-    let originalInPrice = 0;
-
-    // 税抜・税込に応じた元の価格算出
-    if (taxType === 'ex') {
-      originalExPrice = priceInput;
-      originalInPrice = Math.round(priceInput * (1 + taxRate));
-    } else {
-      originalInPrice = priceInput;
-      originalExPrice = priceInput / (1 + taxRate);
-    }
-
-    // 割引計算（四捨五入）
     const discountFactor = (100 - currentOffRate) / 100;
-    const finalExPrice = Math.round(originalExPrice * discountFactor);
-    const finalInPrice = Math.round(finalExPrice * (1 + taxRate));
-    
-    // お得になった金額
-    const discountAmount = originalInPrice - finalInPrice;
 
-    document.getElementById('priceEx').textContent = finalExPrice.toLocaleString() + ' 円';
-    document.getElementById('priceIn').textContent = finalInPrice.toLocaleString() + ' 円';
-    document.getElementById('discountVal').textContent = discountAmount.toLocaleString() + ' 円';
+    if (taxType === 'ex') {
+      const originalInPrice = Math.round(priceInput * (1 + taxRate));
+      const finalExPrice = Math.round(priceInput * discountFactor);
+      const finalInPrice = Math.round(finalExPrice * (1 + taxRate));
+      const discountAmount = originalInPrice - finalInPrice;
+
+      document.getElementById('finalPrice').textContent = finalInPrice.toLocaleString() + ' 円（税込）';
+      document.getElementById('discountVal').textContent = discountAmount.toLocaleString() + ' 円';
+      document.getElementById('priceEx').textContent = finalExPrice.toLocaleString() + ' 円';
+    } else {
+      const finalInPrice = Math.round(priceInput * discountFactor);
+      const discountAmount = priceInput - finalInPrice;
+
+      document.getElementById('finalPrice').textContent = finalInPrice.toLocaleString() + ' 円';
+      document.getElementById('discountVal').textContent = discountAmount.toLocaleString() + ' 円';
+    }
   }
 
-  // イベント設定
   document.getElementById('price').addEventListener('input', calculate);
   document.querySelectorAll('input[name="taxType"]').forEach(radio => {
-    radio.addEventListener('change', calculate);
+    radio.addEventListener('change', () => {
+      updateTaxVisibility();
+      calculate();
+    });
   });
   document.querySelectorAll('input[name="taxRate"]').forEach(radio => {
     radio.addEventListener('change', calculate);
   });
+
+  // 初期表示の反映
+  updateTaxVisibility();
 </script>
 
 </body>
